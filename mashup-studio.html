@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Mashup Studio — Auto BPM, Key &amp; Stem Editor</title>
+  <link rel="stylesheet" href="./styles.css?v=20261204_1853" />
+  <link rel="stylesheet" href="./mashup_studio.css?v=20261204_1853" />
+</head>
+<body>
+  <div id="app-view" class="app-shell ms-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-dot ms-dot"></span>
+        <div>
+          <div class="topbar-title">Mashup Studio</div>
+          <div class="topbar-sub">Auto Stem Separation, Beat-Grid Warping, Camelot Harmony &amp; Live Tweak Deck</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <span id="ms-engine-badge" class="ms-status-pill offline" title="Connection status to audio engine">
+          🟠 Checking Engine...
+        </span>
+        <div class="view-toggle" role="group" aria-label="Stem Separation Quality">
+          <button type="button" id="ms-qual-draft" class="btn btn-sm active" title="Fast MDX-Net separation (~15-30s, cached)">⚡ Draft</button>
+          <button type="button" id="ms-qual-hq" class="btn btn-sm" title="Studio HQ MDX-Net separation (~45-90s, cached)">🎧 HQ</button>
+        </div>
+        <button type="button" id="ms-phone-btn" class="btn btn-sm hidden" title="Open QR code &amp; 1-tap link for your phone">📱 Phone Link</button>
+        <button type="button" id="ms-library-toggle" class="btn btn-sm">📚 Library (<span id="ms-lib-count">0</span>)</button>
+        <button type="button" id="ms-reconnect-btn" class="btn btn-sm">↻ Retry</button>
+      </div>
+    </header>
+
+    <main id="ms-main" class="ms-main">
+      <!-- Offline Guidance + Remote Engine Connect + Browser Fallback Banner -->
+      <section id="ms-offline-banner" class="ms-banner ms-banner-warn hidden">
+        <div class="ms-banner-content">
+          <strong>Audio Engine Offline</strong>
+          <span id="ms-offline-msg">
+            On desktop, run <code>Launch-MashupStudio.bat</code>. On mobile, paste your
+            <strong>Phone Link</strong> or <code>https://...trycloudflare.com</code> tunnel URL below (or open the Browser Fallback Mixer).
+          </span>
+          <div class="ms-remote-row">
+            <input id="ms-remote-input" type="url" placeholder="Paste Phone Link or https://...trycloudflare.com" />
+            <button type="button" id="ms-remote-connect-btn" class="btn btn-sm btn-primary">Connect</button>
+            <button type="button" id="ms-remote-reset-btn" class="btn btn-sm">Reset Local</button>
+          </div>
+        </div>
+        <div class="ms-banner-actions">
+          <button type="button" id="ms-fallback-load-btn" class="btn btn-sm">🎚️ Fallback Mixer</button>
+        </div>
+      </section>
+
+      <!-- Phone Link & QR Code Drawer -->
+      <section id="ms-phone-panel" class="ms-card ms-phone-panel hidden">
+        <div class="ms-card-head">
+          <h3>📱 Connect Your Phone (Free Cloudflare HTTPS Tunnel)</h3>
+          <button type="button" id="ms-phone-close" class="btn btn-xs">✕ Close</button>
+        </div>
+        <div class="ms-phone-body">
+          <div id="ms-qr-box" class="ms-qr-box">Loading QR...</div>
+          <div class="ms-phone-meta">
+            <p class="ms-muted">Scan this QR code with your phone camera, or copy the 1-tap Phone Link below. It connects your phone browser directly to your PC audio engine over HTTPS with your pairing token.</p>
+            <div class="ms-yt-row">
+              <input id="ms-phone-url-input" type="text" readonly placeholder="Waiting for Cloudflare tunnel URL..." />
+              <button type="button" id="ms-phone-copy-btn" class="btn btn-sm btn-primary">Copy Link</button>
+              <button type="button" id="ms-phone-restart-btn" class="btn btn-sm">↻ New Tunnel</button>
+            </div>
+            <div id="ms-tunnel-status-text" class="ms-muted"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cached Track Library Drawer -->
+      <section id="ms-library-drawer" class="ms-card ms-library-drawer hidden">
+        <div class="ms-card-head">
+          <h3>📚 Cached Tracks &amp; Stems</h3>
+          <button type="button" id="ms-library-close" class="btn btn-xs">✕ Close</button>
+        </div>
+        <div id="ms-library-list" class="ms-library-list">
+          <div class="ms-muted">No cached tracks yet. Upload an audio file or paste a YouTube link below.</div>
+        </div>
+      </section>
+
+      <!-- Browser Fallback Direct Stem Dropper -->
+      <section id="ms-fallback-panel" class="ms-card ms-fallback-panel hidden">
+        <div class="ms-card-head">
+          <h3>🎚️ Browser Fallback Mixer (Zero Backend Required)</h3>
+          <button type="button" id="ms-fallback-close" class="btn btn-xs">✕ Close</button>
+        </div>
+        <p class="ms-muted">Load an acapella / vocal stem and an instrumental / beat file directly in your browser to use the real-time Web Audio tweak deck.</p>
+        <div class="ms-two-col">
+          <label class="ms-drop-mini">
+            <span>🎤 Vocal Stem (MP3 / WAV / M4A)</span>
+            <input id="ms-fb-vocal-file" type="file" accept="audio/*" />
+          </label>
+          <label class="ms-drop-mini">
+            <span>🥁 Instrumental / Beat (MP3 / WAV / M4A)</span>
+            <input id="ms-fb-beat-file" type="file" accept="audio/*" />
+          </label>
+        </div>
+      </section>
+
+      <!-- Track A & Track B Input Cards -->
+      <section class="ms-tracks-grid">
+        <article id="ms-card-a" class="ms-card ms-track-card" data-slot="a">
+          <div class="ms-card-head">
+            <div class="ms-slot-title">
+              <span class="ms-slot-pill">TRACK A</span>
+              <span id="ms-a-title" class="ms-track-name">Drop audio or paste YouTube link</span>
+            </div>
+            <button type="button" id="ms-a-pick" class="btn btn-xs">📚 Cached</button>
+          </div>
+
+          <div id="ms-a-drop" class="ms-dropzone" tabindex="0">
+            <input id="ms-a-file" type="file" accept="audio/*" class="hidden" />
+            <div class="ms-drop-label">Tap to choose MP3, WAV, FLAC, M4A (or drop file)</div>
+          </div>
+
+          <div class="ms-yt-row">
+            <input id="ms-a-yt" type="url" placeholder="https://www.youtube.com/watch?v=20261204_1853" />
+            <button type="button" id="ms-a-yt-btn" class="btn btn-sm">Fetch</button>
+          </div>
+
+          <div id="ms-a-badges" class="ms-badges">
+            <span class="ms-badge muted">Waiting for track...</span>
+          </div>
+        </article>
+
+        <article id="ms-card-b" class="ms-card ms-track-card" data-slot="b">
+          <div class="ms-card-head">
+            <div class="ms-slot-title">
+              <span class="ms-slot-pill alt">TRACK B</span>
+              <span id="ms-b-title" class="ms-track-name">Drop audio or paste YouTube link</span>
+            </div>
+            <button type="button" id="ms-b-pick" class="btn btn-xs">📚 Cached</button>
+          </div>
+
+          <div id="ms-b-drop" class="ms-dropzone" tabindex="0">
+            <input id="ms-b-file" type="file" accept="audio/*" class="hidden" />
+            <div class="ms-drop-label">Tap to choose MP3, WAV, FLAC, M4A (or drop file)</div>
+          </div>
+
+          <div class="ms-yt-row">
+            <input id="ms-b-yt" type="url" placeholder="https://www.youtube.com/watch?v=20261204_1853" />
+            <button type="button" id="ms-b-yt-btn" class="btn btn-sm">Fetch</button>
+          </div>
+
+          <div id="ms-b-badges" class="ms-badges">
+            <span class="ms-badge muted">Waiting for track...</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Auto-Mashup Action & Compatibility Header -->
+      <section class="ms-card ms-auto-bar">
+        <div class="ms-auto-left">
+          <button type="button" id="ms-auto-btn" class="btn btn-primary ms-auto-btn" disabled>
+            ✨ Auto-Mashup (Best BPM, Key &amp; Beat-Grid)
+          </button>
+          <button type="button" id="ms-swap-btn" class="btn" disabled title="Swap which track provides vocals vs instrumental">
+            ⇄ Swap Vocal / Beat
+          </button>
+        </div>
+
+        <div id="ms-compat-box" class="ms-compat-box hidden">
+          <div class="ms-score-ring">
+            <span id="ms-score-val">--</span>
+            <small>FIT</small>
+          </div>
+          <div class="ms-compat-meta">
+            <div id="ms-pairing-summary" class="ms-pairing-summary">—</div>
+            <div id="ms-pairing-notes" class="ms-pairing-notes"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Progress Bar -->
+      <section id="ms-progress-wrap" class="ms-card ms-progress-wrap hidden">
+        <div class="ms-progress-top">
+          <span id="ms-progress-msg">Working...</span>
+          <span id="ms-progress-pct">0%</span>
+        </div>
+        <div class="ms-progress-track">
+          <div id="ms-progress-fill" class="ms-progress-fill" style="width: 0%"></div>
+        </div>
+      </section>
+
+      <!-- Dual Waveform + Beat-Grid Visualizer -->
+      <section id="ms-deck-section" class="ms-card ms-deck-card hidden">
+        <div class="ms-transport-bar">
+          <div class="ms-transport-btns">
+            <button type="button" id="ms-play-btn" class="btn btn-primary">▶ Play</button>
+            <button type="button" id="ms-stop-btn" class="btn">⏹ Stop</button>
+            <button type="button" id="ms-loop4-btn" class="btn" title="Loop 4 bars around playhead">🔁 4-Bar</button>
+            <button type="button" id="ms-loop8-btn" class="btn" title="Loop 8 bars around playhead">🔁 8-Bar</button>
+            <span id="ms-time-readout" class="ms-time-readout">0:00.0 / 0:00.0 · Bar 1</span>
+          </div>
+          <div class="ms-export-btns">
+            <button type="button" id="ms-export-mp3" class="btn btn-primary btn-sm">💾 Export MP3</button>
+            <button type="button" id="ms-export-wav" class="btn btn-sm">💾 WAV</button>
+            <button type="button" id="ms-save-recipe" class="btn btn-sm" title="Download mashup settings JSON">📋 Save</button>
+            <label class="btn btn-sm" title="Load mashup settings JSON">
+              📂 Load
+              <input id="ms-load-recipe" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="ms-wave-wrap">
+          <canvas id="ms-wave-canvas" width="1200" height="210"></canvas>
+          <div class="ms-wave-legend">
+            <span class="ms-leg-voc">■ Vocals</span>
+            <span class="ms-leg-beat">■ Instrumental Beat</span>
+            <span class="ms-leg-grid">│ Bar Grid (Tap waveform to seek)</span>
+          </div>
+        </div>
+
+        <!-- Focused Tweak Deck: Instant Web Audio + Engine DSP Re-Warp -->
+        <div class="ms-tweak-grid">
+          <!-- Instant Live Controls -->
+          <div class="ms-tweak-panel">
+            <h4>⚡ Instant Mix &amp; Timing (Real-Time)</h4>
+
+            <div class="ms-control-row">
+              <span class="ms-lbl">Vocal Nudge (<span id="ms-offset-val">0.00 beats</span>)</span>
+              <div class="ms-nudge-group">
+                <button type="button" class="btn btn-xs ms-nudge" data-delta="-16">-4 Bar</button>
+                <button type="button" class="btn btn-xs ms-nudge" data-delta="-4">-1 Bar</button>
+                <button type="button" class="btn btn-xs ms-nudge" data-delta="-1">-1 Beat</button>
+                <button type="button" class="btn btn-xs ms-nudge" data-delta="-0.25">-1/4</button>
+                <button type="button" class="btn btn-xs ms-nudge" data-reset="1">0</button>
+                <button type="button" class="btn btn-xs ms-nudge" data-delta="0.25">+1/4</button>
+                <button type="button" class="btn btn-xs ms-nudge" data-delta="1">+1 Beat</button>
+                <button type="button" class="btn btn-xs ms-nudge" data-delta="4">+1 Bar</button>
+                <button type="button" class="btn btn-xs ms-nudge" data-delta="16">+4 Bar</button>
+              </div>
+            </div>
+
+            <div class="ms-slider-row">
+              <label for="ms-voc-gain">🎤 Vocal Gain (<span id="ms-voc-gain-val">0.0 dB</span>)</label>
+              <div class="ms-slider-inline">
+                <input id="ms-voc-gain" type="range" min="-18" max="9" step="0.5" value="0" />
+                <button type="button" id="ms-voc-mute" class="btn btn-xs">M</button>
+                <button type="button" id="ms-voc-solo" class="btn btn-xs">S</button>
+              </div>
+            </div>
+
+            <div class="ms-slider-row">
+              <label for="ms-beat-gain">🥁 Beat Gain (<span id="ms-beat-gain-val">0.0 dB</span>)</label>
+              <div class="ms-slider-inline">
+                <input id="ms-beat-gain" type="range" min="-18" max="9" step="0.5" value="0" />
+                <button type="button" id="ms-beat-mute" class="btn btn-xs">M</button>
+                <button type="button" id="ms-beat-solo" class="btn btn-xs">S</button>
+              </div>
+            </div>
+
+            <div class="ms-slider-row">
+              <label for="ms-pocket-eq">🎛️ Vocal Pocket EQ Carve (<span id="ms-pocket-val">50%</span>)</label>
+              <input id="ms-pocket-eq" type="range" min="0" max="1" step="0.05" value="0.5" />
+            </div>
+
+            <div class="ms-slider-row">
+              <label for="ms-ducking">🦆 Vocal Sidechain Ducking (<span id="ms-duck-val">45%</span>)</label>
+              <input id="ms-ducking" type="range" min="0" max="1" step="0.05" value="0.45" />
+            </div>
+
+            <div class="ms-slider-row">
+              <label for="ms-reverb">✨ Glue Room Reverb (<span id="ms-rev-val">15%</span>)</label>
+              <input id="ms-reverb" type="range" min="0" max="1" step="0.05" value="0.15" />
+            </div>
+          </div>
+
+          <!-- Engine DSP Controls -->
+          <div class="ms-tweak-panel">
+            <div class="ms-panel-head">
+              <h4>🔧 Tempo, Pitch &amp; Grid Alignment (DSP)</h4>
+              <button type="button" id="ms-apply-dsp-btn" class="btn btn-sm btn-primary">⟳ Apply DSP</button>
+            </div>
+
+            <div class="ms-slider-row">
+              <label for="ms-bpm-slider">⏱️ Target BPM (<span id="ms-bpm-val">120.0</span>)</label>
+              <input id="ms-bpm-slider" type="range" min="60" max="190" step="0.5" value="120" />
+            </div>
+
+            <div class="ms-control-row">
+              <span class="ms-lbl">Vocal Rate Feel</span>
+              <div class="view-toggle" id="ms-mult-group">
+                <button type="button" class="btn btn-xs ms-mult-btn" data-mult="0.5">0.5× Half</button>
+                <button type="button" class="btn btn-xs ms-mult-btn active" data-mult="1">1× Normal</button>
+                <button type="button" class="btn btn-xs ms-mult-btn" data-mult="2">2× Double</button>
+              </div>
+            </div>
+
+            <div class="ms-slider-row">
+              <label for="ms-voc-pitch">🎤 Vocal Pitch (<span id="ms-voc-pitch-val">0 st</span>)</label>
+              <input id="ms-voc-pitch" type="range" min="-6" max="6" step="1" value="0" />
+            </div>
+
+            <div class="ms-slider-row">
+              <label for="ms-beat-pitch">🎹 Beat Pitch (<span id="ms-beat-pitch-val">0 st</span>)</label>
+              <input id="ms-beat-pitch" type="range" min="-6" max="6" step="1" value="0" />
+            </div>
+
+            <div class="ms-toggles-row">
+              <label class="ms-check"><input id="ms-formant-lock" type="checkbox" checked /> Formant Lock</label>
+              <label class="ms-check"><input id="ms-skip-voc-intro" type="checkbox" checked /> Skip Vocal Intro</label>
+              <label class="ms-check"><input id="ms-skip-beat-intro" type="checkbox" checked /> Skip Beat Intro</label>
+            </div>
+
+            <div class="ms-two-col">
+              <label class="ms-num-field">
+                <span>Vocal Start Bar</span>
+                <input id="ms-voc-bar" type="number" min="0" max="200" value="0" />
+              </label>
+              <label class="ms-num-field">
+                <span>Beat Start Bar</span>
+                <input id="ms-beat-bar" type="number" min="0" max="200" value="0" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden">Done!</div>
+
+  <script type="module">
+    import { mountSiteNav } from "./site_nav.js?v=20261204_1853";
+    import { initMashupStudio } from "./mashup_studio.js?v=20261204_1853";
+
+    mountSiteNav("mashup", document.getElementById("app-view"));
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2500);
+    }
+    initMashupStudio(showToast);
+  </script>
+</body>
+</html>

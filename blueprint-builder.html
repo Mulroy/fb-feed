@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>3D Blueprint Builder — Factory CAD &amp; Pixel Art Studio</title>
+  <link rel="stylesheet" href="./styles.css?v=20261204_1853" />
+  <link rel="stylesheet" href="./bp_builder.css?v=20261204_1853" />
+</head>
+<body class="bp-body">
+  <div id="bp-app-root" class="bp-app-shell">
+    <!-- Top CAD Toolbar -->
+    <header class="bp-toolbar">
+      <div class="bp-tb-group">
+        <input id="bp-name-input" type="text" class="bp-name-input" value="New Blueprint" title="Blueprint Name" />
+        <select id="bp-designer-select" class="select-input bp-compact-sel" title="Blueprint Designer Canvas Size">
+          <option value="mk3" selected>Mk.3 Designer (6x6x6 / 48m)</option>
+          <option value="mk2">Mk.2 Designer (5x5x5 / 40m)</option>
+          <option value="mk1">Mk.1 Designer (4x4x4 / 32m)</option>
+          <option value="custom">Custom / Uncapped</option>
+        </select>
+        <div id="bp-custom-dims" class="bp-custom-dims hidden">
+          <input id="bp-dim-x" type="number" min="1" max="32" value="8" title="Foundations X" />
+          <span>x</span>
+          <input id="bp-dim-y" type="number" min="1" max="32" value="8" title="Foundations Y" />
+          <span>x</span>
+          <input id="bp-dim-z" type="number" min="1" max="32" value="8" title="Foundations Z" />
+        </div>
+      </div>
+
+      <div class="bp-tb-group">
+        <button type="button" id="bp-undo-btn" class="bp-tool-btn" title="Undo (Ctrl+Z)">↩ Undo</button>
+        <button type="button" id="bp-redo-btn" class="bp-tool-btn" title="Redo (Ctrl+Y)">↪ Redo</button>
+      </div>
+
+      <div class="bp-tb-group bp-mode-pills" role="group" aria-label="Editor Tool">
+        <button type="button" id="bp-mode-build" class="bp-pill active" title="Place Buildables (B)">🔨 Build</button>
+        <button type="button" id="bp-mode-select" class="bp-pill" title="Select / Box Marquee / Gizmo (V)">🖱️ Select</button>
+        <button type="button" id="bp-mode-paint" class="bp-pill" title="Paint Swatch (X)">🎨 Paint</button>
+        <button type="button" id="bp-mode-spline" class="bp-pill" title="Connect Belts / Pipes / Wires (L)">〰️ Spline</button>
+      </div>
+
+      <div class="bp-tb-group">
+        <button type="button" id="bp-snap-toggle" class="bp-tool-btn active" title="Toggle Vanilla Snapping vs Free Place (G)">🧲 Snap: ON</button>
+        <button type="button" id="bp-zoop-toggle" class="bp-tool-btn" title="Toggle Zoop Array Mode (Z)">📐 Zoop: OFF</button>
+        <button type="button" id="bp-hlock-toggle" class="bp-tool-btn" title="Lock Hologram for Arrow/PgUp/PgDn Nudge (H)">🔒 Lock (H)</button>
+        <select id="bp-nudge-step" class="select-input bp-compact-sel" title="Nudge Increment">
+          <option value="100" selected>Nudge: 1m (100cm)</option>
+          <option value="50">Nudge: 0.5m (50cm)</option>
+          <option value="10">Nudge: 10cm</option>
+          <option value="1">Nudge: 1cm</option>
+        </select>
+        <select id="bp-rot-step" class="select-input bp-compact-sel" title="Rotation Step (R or Shift+Scroll)">
+          <option value="90" selected>Rot: 90°</option>
+          <option value="45">Rot: 45°</option>
+          <option value="15">Rot: 15°</option>
+          <option value="5">Rot: 5°</option>
+          <option value="1">Rot: 1°</option>
+        </select>
+        <select id="bp-spline-mode" class="select-input bp-compact-sel" title="Belt / Pipe Routing Mode">
+          <option value="default" selected>Spline: Default</option>
+          <option value="straight">Spline: Straight 90°</option>
+          <option value="curved">Spline: Curved</option>
+        </select>
+      </div>
+
+      <div class="bp-tb-group">
+        <button type="button" id="bp-cam-toggle" class="bp-tool-btn" title="Switch Orbit CAD vs WASD Fly-Cam (F)">🎥 Orbit</button>
+        <button type="button" id="bp-bounds-toggle" class="bp-tool-btn active" title="Clamp placement inside Designer cage">📦 Bounds</button>
+        <button type="button" id="bp-pixelart-open" class="bp-tool-btn bp-accent-btn" title="Open Image-to-Signs Pixel Art Studio">🖼️ Pixel Art</button>
+      </div>
+
+      <div class="bp-tb-group">
+        <button type="button" id="bp-folder-link-btn" class="bp-tool-btn" title="Link your local blueprints folder for 1-click Load & Save">📁 Link Folder</button>
+        <button type="button" id="bp-import-btn" class="bp-tool-btn" title="Import .sbp file">📥 Import .sbp</button>
+        <button type="button" id="bp-export-btn" class="bp-tool-btn bp-export-btn" title="Export .sbp + .sbpcfg">💾 Export .sbp</button>
+        <input id="bp-import-file" type="file" accept=".sbp,.sbpcfg" multiple class="hidden" />
+      </div>
+    </header>
+
+    <!-- 3-Pane CAD Workspace -->
+    <div class="bp-workspace">
+      <!-- Left: Searchable Buildable Palette -->
+      <aside class="bp-left-pane">
+        <div class="bp-pane-head">
+          <input id="bp-search-input" type="search" class="bp-search" placeholder="Search 550+ 1.2 buildables..." />
+          <div id="bp-cat-tabs" class="bp-cat-tabs"></div>
+          <div id="bp-mat-bar" class="bp-mat-bar hidden"></div>
+        </div>
+        <div id="bp-palette-list" class="bp-palette-list"></div>
+      </aside>
+
+      <!-- Center: WebGL2 Viewport + HUD Overlays -->
+      <main class="bp-center-pane">
+        <canvas id="bp-gl-canvas" class="bp-canvas"></canvas>
+        <canvas id="bp-overlay-canvas" class="bp-overlay-canvas"></canvas>
+
+        <!-- View & Z-Slice Overlay Controls -->
+        <div class="bp-vp-top-hud">
+          <div class="bp-view-btns">
+            <button type="button" data-view="iso" class="bp-mini-btn">Iso</button>
+            <button type="button" data-view="top" class="bp-mini-btn">Top</button>
+            <button type="button" data-view="front" class="bp-mini-btn">Front</button>
+            <button type="button" data-view="right" class="bp-mini-btn">Right</button>
+            <button type="button" id="bp-ortho-btn" class="bp-mini-btn">Persp</button>
+            <button type="button" id="bp-rendermode-btn" class="bp-mini-btn">Shaded+Edge</button>
+          </div>
+          <div class="bp-slice-box">
+            <label for="bp-zslice-slider">Z-Slice:</label>
+            <input id="bp-zslice-slider" type="range" min="100" max="6000" step="100" value="6000" />
+            <span id="bp-zslice-val">ALL</span>
+          </div>
+        </div>
+
+        <div id="bp-vp-status" class="bp-vp-bottom-hud">
+          Loading 1.2 buildable catalog...
+        </div>
+      </main>
+
+      <!-- Right: Inspector / Paint / Signs / Files -->
+      <aside class="bp-right-pane">
+        <div class="bp-insp-tabs">
+          <button type="button" class="bp-insp-tab active" data-tab="inspector">Inspector</button>
+          <button type="button" class="bp-insp-tab" data-tab="paint">Paint</button>
+          <button type="button" class="bp-insp-tab" data-tab="bom">Costs &amp; Files</button>
+        </div>
+        <div id="bp-right-body" class="bp-right-body"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Image-to-Signs Pixel Art Modal -->
+  <div id="bp-pixelart-modal" class="bp-modal hidden" role="dialog" aria-modal="true" aria-label="Sign Pixel Art Generator">
+    <div class="bp-modal-card">
+      <div class="bp-modal-head">
+        <h3>🖼️ Sign Pixel Art Generator</h3>
+        <button type="button" id="bp-pixelart-close" class="bp-mini-btn">✕ Close</button>
+      </div>
+      <div id="bp-pixelart-body" class="bp-modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden">Notice</div>
+
+  <script type="module" src="./bp_builder_app.js?v=20261204_1853"></script>
+</body>
+</html>
