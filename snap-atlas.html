@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Snap Atlas — Pure-Vanilla Building &amp; Snapping Reference</title>
+  <link rel="stylesheet" href="./snap_atlas.css?v=20261212_1109">
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand">
+      <h1>Snap Atlas</h1>
+      <p class="subtitle">Pure-Vanilla Building &amp; Snapping Guide</p>
+    </div>
+    <div class="badges">
+      <span id="build-badge" class="badge">Build: loading…</span>
+      <span id="catalog-counts-badge" class="badge badge-muted">0 pieces</span>
+      <button id="toggle-tech-btn" class="btn btn-ghost" type="button" aria-pressed="false" title="Show raw C++ classes, binary addresses, and cm vectors">Engine Details</button>
+      <button id="toggle-legend-btn" class="btn btn-ghost" type="button" aria-expanded="false">Visual Guide</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="grammar-drawer" class="panel" aria-labelledby="grammar-heading" hidden>
+      <div class="panel-header">
+        <h2 id="grammar-heading">Visual Guide</h2>
+        <span class="panel-meta">What the shapes, colors, and depth shading mean</span>
+      </div>
+      <div class="grammar-grid">
+        <div>
+          <h3>Shapes &amp; Depth</h3>
+          <ul id="grammar-shapes" class="grammar-list"></ul>
+        </div>
+        <div>
+          <h3>Colors</h3>
+          <ul id="grammar-colors" class="grammar-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <div id="catalog-notice" class="notice" hidden></div>
+
+    <section class="panel workspace-panel" aria-label="Atlas workspace">
+      <nav class="tab-bar" role="tablist">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="cards">Snap Cards</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="matrix">Compatibility</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="chains">Chain Finder</button>
+      </nav>
+
+      <!-- TAB 1: SNAP CARDS -->
+      <div id="tab-cards" class="tab-panel active" role="tabpanel">
+        <div class="cards-layout">
+          <aside class="sidebar">
+            <div class="sidebar-controls">
+              <input id="card-search" class="input" type="search" placeholder="Search 552 pieces, snap type, category…" autocomplete="off">
+              <select id="card-category" class="select" aria-label="Filter by category">
+                <option value="">All Categories</option>
+              </select>
+              <div id="card-filter-pills" class="pill-row">
+                <button class="pill active" type="button" data-filter="all">All</button>
+                <button class="pill" type="button" data-filter="apt">Snap Points</button>
+                <button class="pill" type="button" data-filter="port">Belt/Pipe Ports</button>
+                <button class="pill" type="button" data-filter="tilt">Keeps Tilt</button>
+                <button class="pill" type="button" data-filter="freeform">Free Angle</button>
+                <button class="pill" type="button" data-filter="exclude">No Snap Box</button>
+              </div>
+              <div id="card-list-count" class="list-meta">0 pieces</div>
+            </div>
+            <ul id="card-list" class="buildable-list"></ul>
+          </aside>
+
+          <div class="card-detail">
+            <div class="mobile-piece-bar">
+              <label for="mobile-piece-select">Piece:</label>
+              <select id="mobile-piece-select" class="select select-grow" aria-label="Select buildable piece"></select>
+              <button id="mobile-browse-btn" class="btn btn-sm" type="button">Filter / List</button>
+            </div>
+
+            <div class="detail-header">
+              <div>
+                <h2 id="detail-title">Select a piece</h2>
+                <div id="detail-subtitle" class="muted-text"></div>
+              </div>
+              <div id="detail-badges" class="badge-row"></div>
+            </div>
+
+            <div class="viewport-card">
+              <div class="viewport-toolbar">
+                <div class="preset-group">
+                  <button class="btn btn-sm preset-btn active" type="button" data-preset="iso">Iso 3D</button>
+                  <button class="btn btn-sm preset-btn" type="button" data-preset="top">Top</button>
+                  <button class="btn btn-sm preset-btn" type="button" data-preset="front">Front</button>
+                  <button class="btn btn-sm preset-btn" type="button" data-preset="side">Side</button>
+                  <button id="vp-zoom-in" class="btn btn-sm" type="button" title="Zoom in">+</button>
+                  <button id="vp-zoom-out" class="btn btn-sm" type="button" title="Zoom out">−</button>
+                  <button id="vp-reset" class="btn btn-sm" type="button" title="Reset camera &amp; clear callouts">Reset</button>
+                </div>
+                <div class="layer-toggles">
+                  <label><input type="checkbox" data-layer="showSockets" checked> Snap Points</label>
+                  <label><input type="checkbox" data-layer="showIncompatible" checked> Dim Blocked</label>
+                  <label><input type="checkbox" data-layer="showClearances" checked> Clearance</label>
+                  <label><input type="checkbox" data-layer="showPivotAxes" checked> Pivot</label>
+                  <label><input type="checkbox" data-layer="showRotationRing" checked> Turn Ring</label>
+                  <label><input type="checkbox" data-layer="showLabels"> All Callouts</label>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="snap-viewport"></canvas>
+                <div id="viewport-tooltip" class="vp-tooltip" hidden></div>
+              </div>
+              <div id="socket-readout" class="readout-bar">Tap any dot to pop its callout · Drag boxes to move · Dim/dashed = rear side.</div>
+            </div>
+
+            <div class="held-bar">
+              <label for="held-select">Test Holding Piece:</label>
+              <select id="held-select" class="select select-grow">
+                <option value="">Just Inspecting (No Held Piece)</option>
+              </select>
+              <button id="held-clear-btn" class="btn btn-ghost" type="button">Clear</button>
+            </div>
+
+            <div class="metrics-grid" id="detail-metrics"></div>
+
+            <div id="detail-plain-summary" class="subpanel plain-summary-card"></div>
+
+            <details id="drawer-sockets" class="subpanel">
+              <summary class="summary-toggle">Snap Points List (<span id="sockets-count">0</span>)</summary>
+              <div class="table-wrap" style="margin-top: 0.65rem;">
+                <table class="data-table">
+                  <thead id="sockets-thead">
+                    <tr><th>Point</th><th>Snap Type</th><th>Direction</th><th>Position</th><th>Status</th></tr>
+                  </thead>
+                  <tbody id="sockets-tbody"></tbody>
+                </table>
+              </div>
+            </details>
+
+            <details id="drawer-rules" class="subpanel">
+              <summary class="summary-toggle">How It Snaps &amp; Clearances (<span id="rules-count">0</span>)</summary>
+              <ul id="rules-plain-list" class="rule-list" style="margin-top: 0.65rem;"></ul>
+            </details>
+
+            <section id="engine-details-box" class="subpanel" hidden>
+              <h3>Engine &amp; Binary Details</h3>
+              <div id="engine-meta-line" class="mono muted-text" style="margin-bottom: 0.5rem;"></div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Mechanism</th><th>Target</th><th>VA / Provenance</th></tr>
+                  </thead>
+                  <tbody id="engine-rules-tbody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: COMPATIBILITY MATRIX -->
+      <div id="tab-matrix" class="tab-panel" role="tabpanel" hidden>
+        <div class="matrix-controls">
+          <div class="control-group">
+            <label for="matrix-focus">Focus Piece:</label>
+            <select id="matrix-focus" class="select select-grow"></select>
+          </div>
+          <div class="control-group">
+            <label for="matrix-filter">Connection Type:</label>
+            <select id="matrix-filter" class="select">
+              <option value="all">All Connections</option>
+              <option value="socket_apt">Snap Points</option>
+              <option value="socket_port">Belt/Pipe Ports</option>
+              <option value="class_rule">Building Rules</option>
+              <option value="surface_rule">Surfaces</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <input id="matrix-search" class="input" type="search" placeholder="Filter matched pieces…">
+          </div>
+        </div>
+
+        <div class="matrix-split">
+          <div class="subpanel">
+            <h3>Can Snap Onto (<span id="matrix-onto-count">0</span>)</h3>
+            <ul id="matrix-onto-list" class="compat-list"></ul>
+          </div>
+          <div class="subpanel">
+            <h3>Accepts These Pieces (<span id="matrix-accepts-count">0</span>)</h3>
+            <ul id="matrix-accepts-list" class="compat-list"></ul>
+          </div>
+        </div>
+
+        <details class="subpanel" style="margin-top: 0.9rem;">
+          <summary class="summary-toggle">Snap Point Types Reference (<span id="apt-ref-count">0</span>)</summary>
+          <div class="table-wrap" style="margin-top: 0.75rem;">
+            <table class="data-table">
+              <thead>
+                <tr><th>Name</th><th>Group</th><th>Snaps With</th><th>Details</th></tr>
+              </thead>
+              <tbody id="apt-ref-tbody"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+
+      <!-- TAB 3: CHAIN FINDER -->
+      <div id="tab-chains" class="tab-panel" role="tabpanel" hidden>
+        <div class="subpanel">
+          <div class="panel-header">
+            <h3>Proven Vanilla Building Tricks (<span id="tech-count">0</span>)</h3>
+            <select id="tech-goal-filter" class="select">
+              <option value="">All Trick Goals</option>
+            </select>
+          </div>
+          <div id="tech-grid" class="tech-grid"></div>
+        </div>
+
+        <div class="subpanel" style="margin-top: 0.9rem;">
+          <h3>Build-Chain Finder</h3>
+          <div class="solver-form">
+            <div class="control-group">
+              <label for="chain-start">Start With:</label>
+              <select id="chain-start" class="select select-grow"></select>
+            </div>
+            <div class="control-group">
+              <label for="chain-goal">Goal:</label>
+              <select id="chain-goal" class="select">
+                <option value="fine_angle">Fine Angle / Freeform (&lt;= 15°)</option>
+                <option value="tilt_amp">Keep / Double Tilt (2x)</option>
+                <option value="wall_pillar">Wall / Pillar / Beam Access</option>
+                <option value="sub_1m_pivot">Micro Offsets (&lt; 1m)</option>
+                <option value="piece">Reach Specific Piece…</option>
+              </select>
+            </div>
+            <div class="control-group" id="chain-target-wrap" hidden>
+              <label for="chain-target">Target Piece:</label>
+              <select id="chain-target" class="select select-grow"></select>
+            </div>
+            <div class="control-group">
+              <label for="chain-hops">Max Steps:</label>
+              <select id="chain-hops" class="select">
+                <option value="2">2 steps</option>
+                <option value="3" selected>3 steps</option>
+                <option value="4">4 steps</option>
+              </select>
+            </div>
+            <button id="chain-solve-btn" class="btn btn-primary" type="button">Find Chains</button>
+          </div>
+          <div id="chain-results" class="chain-results"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./snap_atlas_graph.js?v=20261212_1109"></script>
+  <script src="./snap_atlas_viewport.js?v=20261212_1109"></script>
+  <script src="./snap_atlas_app.js?v=20261212_1109"></script>
+  <script type="module">
+    import { mountSiteNav } from "./site_nav.js?v=20261212_1109";
+    mountSiteNav("snap-atlas", document.querySelector(".top-bar"));
+  </script>
+</body>
+</html>

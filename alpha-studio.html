@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Alpha Model Studio — 3D Snap &amp; Behavior Editor</title>
+  <link rel="stylesheet" href="./styles.css?v=20261212_1109" />
+</head>
+<body>
+  <div id="app-view" class="app-shell as-app-fullscreen">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-dot"></span>
+        <div>
+          <div class="topbar-title">Alpha Model Studio</div>
+          <div class="topbar-sub">2019 Closed Alpha 3D Snap, Port &amp; Donor Editor</div>
+        </div>
+      </div>
+      <div class="topbar-controls">
+        <a href="./blueprint-builder.html" class="btn-secondary site-top-cta">🏗️ Open 3D Blueprint Builder</a>
+      </div>
+    </header>
+    <main id="board-container" class="alpha-studio-board"></main>
+  </div>
+  <div id="toast" class="toast hidden">Copied to clipboard!</div>
+  <script type="module">
+    import { mountSiteNav } from "./site_nav.js?v=20261212_1109";
+    import { renderAlphaStudio } from "./alpha_studio.js?v=20261212_1109";
+    mountSiteNav("alpha", document.getElementById("app-view"));
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 2200);
+    }
+    renderAlphaStudio(document.getElementById("board-container"), showToast);
+  </script>
+</body>
+</html>
