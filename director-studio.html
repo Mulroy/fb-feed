@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1017" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Director Studio — 3D Shot Planner &amp; Audio Cue Timeline</title>
+  <link rel="stylesheet" href="./styles.css?v=20261223_1128" />
+  <link rel="stylesheet" href="./director_studio.css?v=20261223_1128" />
+</head>
+<body class="ds-body">
+  <div id="ds-app-root" class="ds-shell">
+    <!-- Top Studio Toolbar -->
+    <header class="ds-toolbar">
+      <div class="ds-tb-group">
+        <select id="ds-scene-select" class="select-input ds-sel" title="Scanned Scene Library">
+          <option value="">Scene Library (connect vault…)</option>
+        </select>
+        <button type="button" id="ds-local-scene-btn" class="ds-btn" title="Open a local .dcscene.json or .dcscene.json.gz file">📂 Open Local</button>
+        <input id="ds-local-scene-file" type="file" accept=".gz,.json,.bin,.dcscene" class="hidden" />
+        <select id="ds-zone-select" class="select-input ds-sel-sm" title="Filter / focus factory zone">
+          <option value="-1">All Zones</option>
+        </select>
+        <select id="ds-landmark-select" class="select-input ds-sel-sm" title="Jump camera to landmark">
+          <option value="">Jump to Landmark…</option>
+        </select>
+      </div>
+
+      <div class="ds-tb-group">
+        <input id="ds-plan-name" type="text" class="ds-plan-input" value="Untitled_Plan" title="Director Plan Name" />
+        <button type="button" id="ds-new-plan-btn" class="ds-btn" title="Start a clean empty project">+ New</button>
+        <button type="button" id="ds-resume-btn" class="ds-btn ds-btn-resume hidden" title="Resume your latest project">↩ Resume Latest</button>
+        <select id="ds-plan-select" class="select-input ds-sel-sm" title="Load saved plan from vault">
+          <option value="">Plans…</option>
+        </select>
+        <button type="button" id="ds-save-plan-btn" class="ds-btn ds-btn-primary" title="Save plan to private vault (Ctrl+S)">💾 Save Plan</button>
+        <button type="button" id="ds-download-plan-btn" class="ds-btn" title="Download .dcplan.json locally">⬇ JSON</button>
+        <button type="button" id="ds-sync-btn" class="ds-btn" title="Vault Sync Status &amp; Settings">☁️ Sync</button>
+      </div>
+
+      <div class="ds-tb-group ds-mode-pills" role="group" aria-label="Viewport Mode">
+        <button type="button" id="ds-mode-nodes" class="ds-pill active" title="Fly freely to scout and adjust keyframe nodes (1)">🎛️ Adjust Nodes</button>
+        <button type="button" id="ds-mode-camera" class="ds-pill" title="Preview and frame through the shot camera (2)">👁️ Camera View</button>
+      </div>
+
+      <div class="ds-tb-group">
+        <button type="button" id="ds-add-kf-btn" class="ds-btn ds-btn-accent" title="Add keyframe at current playhead &amp; camera pose (K)">+ Keyframe (K)</button>
+        <button type="button" id="ds-play-btn" class="ds-btn" title="Play / Pause preview &amp; song (Space)">▶ Play</button>
+        <select id="ds-quality-select" class="select-input ds-sel-xs" title="Viewport performance quality">
+          <option value="auto" selected>⚡ Auto</option>
+          <option value="fast">🚀 Fast</option>
+          <option value="full">✨ Full</option>
+        </select>
+        <button type="button" id="ds-labels-btn" class="ds-btn active" title="Toggle 3D sign text labels">🏷️ Labels</button>
+        <button type="button" id="ds-fullscreen-btn" class="ds-btn" title="Toggle fullscreen viewport (F)">⛶ Fullscreen</button>
+        <button type="button" id="ds-mobile-insp-btn" class="ds-btn ds-mobile-only" title="Toggle Inspector drawer">🎛️ Keyframes</button>
+      </div>
+    </header>
+
+    <!-- Main 3D Viewport + Right Keyframe Inspector -->
+    <main class="ds-main">
+      <section id="ds-viewport-wrap" class="ds-viewport-wrap" tabindex="0" aria-label="3D Viewport">
+        <canvas id="ds-gl-canvas" class="ds-canvas"></canvas>
+        <canvas id="ds-hud-canvas" class="ds-canvas ds-hud-canvas"></canvas>
+        <div id="ds-capture-badge" class="ds-capture-badge hidden">
+          <span class="ds-capture-dot"></span>
+          Mouse Captured · WASD+QE Fly · Wheel: Speed · Left-Click or Esc to Release
+        </div>
+        <div id="ds-fs-bar" class="ds-fs-bar hidden">
+          <button type="button" id="ds-fs-nodes-btn" class="ds-pill active" title="Adjust Nodes (1)">🎛️ Nodes</button>
+          <button type="button" id="ds-fs-cam-btn" class="ds-pill" title="Camera View (2)">👁️ Camera</button>
+          <button type="button" id="ds-fs-kf-btn" class="ds-mini-btn ds-btn-accent" title="Add Keyframe (K)">+ Keyframe (K)</button>
+          <button type="button" id="ds-fs-play-btn" class="ds-mini-btn" title="Play / Pause (Space)">▶ Play</button>
+          <button type="button" id="ds-fs-exit-btn" class="ds-mini-btn" title="Exit Fullscreen (F)">✕ Exit Fullscreen (F)</button>
+        </div>
+        <div id="ds-toast" class="ds-toast hidden"></div>
+        <aside id="ds-inspect-panel" class="ds-inspect-panel hidden" aria-label="Object Inspector">
+          <div class="ds-inspect-head">
+            <div class="ds-inspect-title-wrap">
+              <strong id="ds-ins-name" class="ds-inspect-name">—</strong>
+              <span id="ds-ins-kind" class="ds-inspect-kind">other</span>
+            </div>
+            <button type="button" id="ds-ins-close" class="ds-mini-btn" title="Close Inspector (Esc)">✕</button>
+          </div>
+          <div id="ds-ins-sign-wrap" class="ds-inspect-sign-box hidden">
+            <span class="ds-inspect-sign-lbl">Sign Text</span>
+            <div id="ds-ins-sign-text" class="ds-inspect-sign-txt"></div>
+          </div>
+          <dl class="ds-inspect-grid">
+            <dt>Class</dt><dd id="ds-ins-cls" class="ds-mono"></dd>
+            <dt>Color</dt><dd class="ds-inspect-color"><span id="ds-ins-swatch" class="ds-inspect-swatch"></span><span id="ds-ins-hex" class="ds-mono"></span></dd>
+            <dt>Position</dt><dd id="ds-ins-pos" class="ds-mono"></dd>
+            <dt>Distance</dt><dd id="ds-ins-dist" class="ds-mono"></dd>
+            <dt>Rotation</dt><dd id="ds-ins-rot" class="ds-mono"></dd>
+            <dt>Size</dt><dd id="ds-ins-size" class="ds-mono"></dd>
+            <dt>Zone</dt><dd id="ds-ins-zone"></dd>
+            <dt>Geometry</dt><dd id="ds-ins-mesh"></dd>
+          </dl>
+          <div class="ds-inspect-actions">
+            <button type="button" id="ds-ins-focus-btn" class="ds-mini-btn" title="Jump camera close to this piece">🎯 Focus</button>
+            <button type="button" id="ds-ins-copy-btn" class="ds-mini-btn" title="Copy piece details &amp; coords">📋 Copy</button>
+            <button type="button" id="ds-ins-prompt-btn" class="ds-mini-btn ds-btn-accent" title="Append target reference to selected keyframe prompt">📝 Add to Prompt</button>
+          </div>
+        </aside>
+        <div class="ds-vp-chip" id="ds-vp-chip">Empty Project · Ready</div>
+        <div class="ds-vp-help">Right-Click: Capture Mouse &amp; Look · Left-Click / Esc: Release · Alt+Click: Inspect · WASD+QE: Fly · Shift: Boost · Wheel: Speed · K: Keyframe · F: Fullscreen</div>
+      </section>
+
+      <div id="ds-resize-inspector" class="ds-splitter-v" title="Drag to resize preview &amp; inspector (double-click to reset)"></div>
+
+      <aside id="ds-inspector" class="ds-inspector">
+        <div class="ds-insp-tabs">
+          <button type="button" id="ds-tab-kf" class="ds-itab active">Keyframe</button>
+          <button type="button" id="ds-tab-cues" class="ds-itab">Sound Cues</button>
+          <button type="button" id="ds-tab-plan" class="ds-itab">Plan Brief</button>
+        </div>
+
+        <!-- Tab 1: Keyframe & Prompt Editor -->
+        <div id="ds-panel-kf" class="ds-ipanel">
+          <div class="ds-kf-list-head">
+            <span>Keyframes (<span id="ds-kf-count">0</span>)</span>
+            <button type="button" id="ds-sort-kf-btn" class="ds-mini-btn" title="Sort keyframes by time">⇅ Sort</button>
+          </div>
+          <div id="ds-kf-list" class="ds-kf-list"></div>
+          <div id="ds-resize-kflist" class="ds-splitter-h" title="Drag to resize keyframes list (double-click to reset)"></div>
+
+          <div id="ds-kf-editor" class="ds-kf-editor">
+            <div class="ds-row-between">
+              <strong id="ds-kf-title">No Keyframe Selected</strong>
+              <div class="ds-btn-pair">
+                <button type="button" id="ds-kf-capture-btn" class="ds-mini-btn" title="Update position &amp; angle from current 3D view">📷 Set Pose</button>
+                <button type="button" id="ds-kf-dup-btn" class="ds-mini-btn" title="Duplicate keyframe">⧉</button>
+                <button type="button" id="ds-kf-del-btn" class="ds-mini-btn ds-danger" title="Delete keyframe">✕</button>
+              </div>
+            </div>
+
+            <label class="ds-label" for="ds-kf-prompt">Director Prompt (what should happen here?)</label>
+            <textarea id="ds-kf-prompt" class="ds-textarea" rows="4" placeholder="e.g. Dive low through the smelter canyon, whip-pan onto the main tower on the snare hit, ramp bloom + dusk fog, slow-mo 0.35x at peak…"></textarea>
+
+            <div class="ds-label">Quick FX / Motion Tags</div>
+            <div id="ds-fx-chips" class="ds-chip-grid"></div>
+
+            <div class="ds-grid-2">
+              <label class="ds-field">
+                <span>Time (s)</span>
+                <input id="ds-kf-time" type="number" step="0.05" min="0" class="ds-input" />
+              </label>
+              <label class="ds-field">
+                <span>Pose Mode</span>
+                <select id="ds-kf-posemode" class="ds-input">
+                  <option value="explicit">Explicit 3D Pose</option>
+                  <option value="auto">Auto from Prompt</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="ds-grid-2">
+              <label class="ds-field">
+                <span>Bound Audio Cue</span>
+                <select id="ds-kf-cue" class="ds-input">
+                  <option value="">None (free time)</option>
+                </select>
+              </label>
+              <label class="ds-field">
+                <span>Interpolation</span>
+                <select id="ds-kf-interp" class="ds-input">
+                  <option value="CatmullRom">CatmullRom</option>
+                  <option value="Linear">Linear</option>
+                  <option value="Hold">Hold / Cut</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="ds-grid-3">
+              <label class="ds-field">
+                <span>FOV (°)</span>
+                <input id="ds-kf-fov" type="number" step="1" min="15" max="125" class="ds-input" />
+              </label>
+              <label class="ds-field">
+                <span>Pitch (°)</span>
+                <input id="ds-kf-pitch" type="number" step="0.5" min="-89" max="89" class="ds-input" />
+              </label>
+              <label class="ds-field">
+                <span>Yaw (°)</span>
+                <input id="ds-kf-yaw" type="number" step="0.5" class="ds-input" />
+              </label>
+            </div>
+
+            <div class="ds-grid-3">
+              <label class="ds-field">
+                <span>Roll (°)</span>
+                <input id="ds-kf-roll" type="number" step="0.5" min="-90" max="90" class="ds-input" />
+              </label>
+              <label class="ds-field">
+                <span>Pos X (cm)</span>
+                <input id="ds-kf-px" type="number" step="50" class="ds-input" />
+              </label>
+              <label class="ds-field">
+                <span>Pos Y (cm)</span>
+                <input id="ds-kf-py" type="number" step="50" class="ds-input" />
+              </label>
+            </div>
+
+            <div class="ds-grid-2">
+              <label class="ds-field">
+                <span>Pos Z (cm)</span>
+                <input id="ds-kf-pz" type="number" step="50" class="ds-input" />
+              </label>
+              <div class="ds-field ds-align-end">
+                <button type="button" id="ds-kf-jump-btn" class="ds-btn">🎯 Jump View Here</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Custom Sound Motif Cue Groups -->
+        <div id="ds-panel-cues" class="ds-ipanel hidden">
+          <div class="ds-hint">
+            Drag across any sound on the bottom timeline, then click <strong>Find Similar</strong> to detect every matching sound with adjustable tolerance.
+          </div>
+          <div id="ds-cue-list" class="ds-cue-list"></div>
+        </div>
+
+        <!-- Tab 3: Overall Plan Brief & Agent Handoff -->
+        <div id="ds-panel-plan" class="ds-ipanel hidden">
+          <div class="ds-grid-2">
+            <label class="ds-field">
+              <span>Shot FPS</span>
+              <select id="ds-plan-fps" class="ds-input">
+                <option value="30">30 FPS</option>
+                <option value="60" selected>60 FPS</option>
+              </select>
+            </label>
+            <label class="ds-field">
+              <span>Duration (s)</span>
+              <input id="ds-plan-dur" type="number" min="2" max="600" step="0.5" value="30" class="ds-input" />
+            </label>
+          </div>
+
+          <label class="ds-label" for="ds-global-prompt">Overall Creative Direction</label>
+          <textarea id="ds-global-prompt" class="ds-textarea" rows="5" placeholder="Mood, time of day, weather, lens style, pacing notes, reference vibes…"></textarea>
+
+          <button type="button" id="ds-copy-agent-btn" class="ds-btn ds-btn-primary ds-full">📋 Copy Agent Render Prompt</button>
+          <div class="ds-hint">
+            Save the plan to your private vault, then paste the copied prompt to your agent from your phone or PC to compile the camera path, effects, and Resolve markers.
+          </div>
+          <div id="ds-scene-meta" class="ds-meta-box">Empty 3D project — pick a scanned scene or start blocking keyframes.</div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Bottom Audio Timeline & Sound-Motif Matcher Dock -->
+    <div id="ds-resize-timeline" class="ds-splitter-h ds-splitter-dock" title="Drag to resize preview window &amp; timeline (double-click to reset)"></div>
+    <footer class="ds-timeline-dock">
+      <div class="ds-tl-bar">
+        <div class="ds-tl-group">
+          <button type="button" id="ds-audio-load-btn" class="ds-mini-btn" title="Load local MP3/WAV/OGG/FLAC (stays strictly on your device)">🎵 Load Song</button>
+          <input id="ds-audio-file" type="file" accept="audio/*" class="hidden" />
+          <span id="ds-audio-name" class="ds-audio-name">No song loaded (audio stays local)</span>
+        </div>
+
+        <div class="ds-tl-group">
+          <button type="button" id="ds-beats-btn" class="ds-mini-btn" title="Auto-detect BPM &amp; beats">🥁 Detect Beats</button>
+          <span id="ds-bpm-badge" class="ds-badge">-- BPM</span>
+          <label class="ds-check"><input type="checkbox" id="ds-snap-beats" checked /> Snap Beats</label>
+          <label class="ds-check"><input type="checkbox" id="ds-show-spec" checked /> Spectrogram</label>
+        </div>
+
+        <div class="ds-tl-group ds-tl-pad-group">
+          <button type="button" id="ds-tl-add-start-btn" class="ds-mini-btn" title="Insert time at start of timeline (shifts existing shot later so you can build backward)">◀ +Start</button>
+          <input id="ds-tl-pad-sec" type="number" min="0.5" max="300" step="0.5" value="5" class="ds-pad-input" title="Seconds to add to start or end" />
+          <span class="ds-pad-unit">s</span>
+          <button type="button" id="ds-tl-add-end-btn" class="ds-mini-btn" title="Append time to end of timeline">+End ▶</button>
+        </div>
+
+        <div class="ds-tl-group">
+          <span id="ds-time-readout" class="ds-time">0:00.00 / 0:30.00</span>
+          <label class="ds-zoom-label" title="Timeline zoom">Zoom
+            <input id="ds-tl-zoom" type="range" min="1" max="12" step="0.25" value="1" />
+          </label>
+          <button type="button" id="ds-tl-collapse-btn" class="ds-mini-btn" title="Toggle timeline height">▾</button>
+        </div>
+      </div>
+
+      <!-- Contextual Selection Action Bar (shown when user drag-selects a sound) -->
+      <div id="ds-sel-bar" class="ds-sel-bar hidden">
+        <span id="ds-sel-info" class="ds-sel-info">Selection: 0.00s – 0.00s</span>
+        <button type="button" id="ds-sel-play-btn" class="ds-mini-btn">▶ Audition</button>
+        <select id="ds-sel-mode" class="select-input ds-sel-xs" title="Spectral matching mode">
+          <option value="full">Full Mix</option>
+          <option value="percussive">Percussive / Drum</option>
+          <option value="tonal">Tonal / Synth</option>
+        </select>
+        <label class="ds-zoom-label" title="Similarity threshold (lower = more tolerant of variations)">Tol
+          <input id="ds-sel-tol" type="range" min="0.50" max="0.96" step="0.01" value="0.76" />
+          <span id="ds-sel-tol-val">0.76</span>
+        </label>
+        <label class="ds-check" title="Allow slight pitch &amp; timing variation"><input type="checkbox" id="ds-sel-var" checked /> Var ±</label>
+        <button type="button" id="ds-sel-find-btn" class="ds-mini-btn ds-btn-accent">🔍 Find Similar</button>
+        <input id="ds-sel-cue-name" type="text" class="ds-cue-input" placeholder="Cue name (e.g. moon_chime)" />
+        <button type="button" id="ds-sel-save-btn" class="ds-mini-btn ds-btn-primary">+ Save Cue Group</button>
+        <button type="button" id="ds-sel-clear-btn" class="ds-mini-btn">✕</button>
+      </div>
+
+      <div class="ds-tl-canvas-wrap">
+        <canvas id="ds-tl-canvas" class="ds-tl-canvas"></canvas>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Vault Sync Modal (reuses Blueprint Builder's bp_github_cfg_v1) -->
+  <div id="ds-sync-modal" class="ds-modal hidden" role="dialog" aria-modal="true" aria-label="Vault Cloud Sync">
+    <div class="ds-modal-card">
+      <div class="ds-row-between">
+        <h3>☁️ Private Vault Sync</h3>
+        <button type="button" id="ds-sync-close" class="ds-mini-btn">✕</button>
+      </div>
+      <p class="ds-hint">Shares the same connection settings as 3D Blueprint Builder (<code>bp_github_cfg_v1</code>). Your audio files never leave your device.</p>
+      <form id="ds-gh-form" class="ds-gh-form" autocomplete="on">
+        <label class="ds-field"><span>Private Repo (owner/repo)</span><input id="ds-gh-repo" name="username" class="ds-input" autocomplete="username" placeholder="user/blueprint-vault" /></label>
+        <label class="ds-field"><span>Fine-Grained Token (Contents: R/W)</span><input id="ds-gh-token" name="password" type="password" class="ds-input" autocomplete="current-password" placeholder="ghp_... / github_pat_..." /></label>
+        <details class="ds-adv-details">
+          <summary>Advanced (Branch)</summary>
+          <label class="ds-field"><span>Branch (optional)</span><input id="ds-gh-branch" class="ds-input" autocomplete="off" placeholder="main" /></label>
+        </details>
+        <div class="ds-modal-actions">
+          <button type="submit" id="ds-gh-connect-btn" class="ds-btn ds-btn-primary">Connect &amp; Save</button>
+          <button type="button" id="ds-gh-disconnect-btn" class="ds-btn ds-danger hidden">Disconnect</button>
+        </div>
+      </form>
+      <div id="ds-gh-pair-box" class="ds-pair-box hidden">
+        <div id="ds-gh-qr" class="ds-qr-wrap" aria-label="Device Pairing QR Code"></div>
+        <p class="ds-hint ds-pair-hint">Scan with your phone camera for instant 1-tap connect across the suite, or let your browser password manager save &amp; auto-login across devices.</p>
+        <div class="ds-modal-actions ds-pair-actions">
+          <button type="button" id="ds-gh-share-btn" class="ds-btn ds-btn-primary hidden">📤 Share Link</button>
+          <button type="button" id="ds-gh-copylink-btn" class="ds-btn">📋 Copy Link</button>
+        </div>
+      </div>
+      <div id="ds-gh-status" class="ds-hint"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./director_app.js?v=20261223_1128"></script>
+</body>
+</html>
